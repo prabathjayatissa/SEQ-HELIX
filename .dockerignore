@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+.DS_Store
+node_modules/
+apps/web/node_modules/
+apps/web/dist/
+data/*
+!data/examples/
+data/examples/*
+!data/examples/*.fa
+!data/examples/*.faa
+!data/examples/*.fna
+data/examples/README.md
+tools/bin/

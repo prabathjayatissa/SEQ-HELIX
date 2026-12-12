@@ -1,0 +1,41 @@
+# SEQ-HELIX Phase 1 container stack — research use only.
+#
+#   docker compose -f deploy/compose.yaml up --build
+#   open http://127.0.0.1:8010
+#
+# Storage is a named volume. The Phase 1 executor and queue are in-process, so
+# the API must run as a single process (no replicas).
+services:
+  seqal:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: seqal:0.1.0
+    ports:
+      - "${SEQAL_PORT:-8010}:8010"
+    environment:
+      SEQAL_DATA_DIR: /data
+      SEQAL_AUTH_MODE: "${SEQAL_AUTH_MODE:-dev}"
+      SEQAL_API_KEY: "${SEQAL_API_KEY:-}"
+      SEQAL_MAX_UPLOAD_MB: "${SEQAL_MAX_UPLOAD_MB:-2048}"
+      SEQAL_MAX_ALIGNMENT_CELLS: "${SEQAL_MAX_ALIGNMENT_CELLS:-40000000}"
+      SEQAL_RUN_TIMEOUT_SECONDS: "${SEQAL_RUN_TIMEOUT_SECONDS:-1800}"
+      SEQAL_CORS_ORIGINS: "http://127.0.0.1:${SEQAL_PORT:-8010}"
+    volumes:
+      - seqal-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8010/api/v1/health', timeout=4)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  seqal-data:

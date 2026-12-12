@@ -1,0 +1,30 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node / web
+node_modules/
+apps/web/dist/
+
+# Runtime data
+data/blobs/
+data/runs/
+data/tmp/
+data/tmp_test/
+data/seqal.db
+data/seqal.db-shm
+data/seqal.db-wal
+.env
+
+# Local engine binaries (downloaded, not source)
+tools/bin/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

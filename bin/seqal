@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# SEQ-HELIX developer/operator entry point.
+#
+#   bin/seqal up        run the API + bundled web UI (one command)
+#   bin/seqal dev       run the API with autoreload (Vite dev server separately)
+#   bin/seqal web-dev   run the Vite dev server on :5173 (proxies /api to :8010)
+#   bin/seqal build     build the production web bundle
+#   bin/seqal test      run the Python test suite
+#   bin/seqal doctor    verify engines, paths and configuration
+#   bin/seqal catalog   print the engine catalog JSON
+#   bin/seqal compose-up / compose-down   run the container stack
+#
+# Research use only. Not for clinical diagnosis.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+VENV="${SEQAL_VENV:-$ROOT/.venv}"
+PY="$VENV/bin/python"
+PORT="${SEQAL_PORT:-8010}"
+HOST="${SEQAL_HOST:-127.0.0.1}"
+
+# Make the src layout and dev engine binaries importable without relying on the
+# editable install (macOS can mark .pth files hidden, which Python then ignores).
+export PYTHONPATH="$ROOT/services/api/src${PYTHONPATH:+:$PYTHONPATH}"
+export PATH="$ROOT/tools/bin:$PATH"
+
+die() { echo "error: $*" >&2; exit 1; }
+
+require_python() {
+  [ -x "$PY" ] || die "Python environment missing at $VENV. Create it with:
+  python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'"
+}
+
+cmd_up() {
+  require_python
+  [ -f apps/web/dist/index.html ] || cmd_build
+  exec "$PY" -m seqal.cli serve --host "$HOST" --port "$PORT"
+}
+
+cmd_dev() {
+  require_python
+  exec "$PY" -m seqal.cli serve --host "$HOST" --port "$PORT" --reload
+}
+
+cmd_web_dev() {
+  [ -d apps/web/node_modules ] || (cd apps/web && npm install --no-audit --no-fund)
+  cd apps/web && exec npm run dev
+}
+
+cmd_build() {
+  [ -d apps/web/node_modules ] || (cd apps/web && npm install --no-audit --no-fund)
+  (cd apps/web && npm run build)
+}
+
+cmd_test() {
+  require_python
+  exec "$PY" -m pytest -q "$@"
+}
+
+cmd_doctor() {
+  require_python
+  exec "$PY" -m seqal.cli doctor
+}
+
+cmd_catalog() {
+  require_python
+  exec "$PY" -m seqal.cli catalog
+}
+
+cmd_compose_up() {
+  docker compose -f deploy/compose.yaml up --build "$@"
+}
+
+cmd_compose_down() {
+  docker compose -f deploy/compose.yaml down -v "$@"
+}
+
+cmd_db_reset() {
+  require_python
+  local data="${SEQAL_DATA_DIR:-$ROOT/data}"
+  rm -f "$data/seqal.db" "$data/seqal.db-wal" "$data/seqal.db-shm"
+  echo "removed SQLite database in $data (blobs and run outputs kept)"
+}
+
+usage() {
+  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+case "${1:-}" in
+  up)            shift; cmd_up "$@" ;;
+  dev)           shift; cmd_dev "$@" ;;
+  web-dev)       shift; cmd_web_dev "$@" ;;
+  build)         shift; cmd_build "$@" ;;
+  test)          shift; cmd_test "$@" ;;
+  doctor)        shift; cmd_doctor "$@" ;;
+  catalog)       shift; cmd_catalog "$@" ;;
+  compose-up)    shift; cmd_compose_up "$@" ;;
+  compose-down)  shift; cmd_compose_down "$@" ;;
+  db-reset)      shift; cmd_db_reset "$@" ;;
+  ""|-h|--help|help) usage ;;
+  *) die "unknown command '$1' (try: bin/seqal help)" ;;
+esac
