@@ -21,7 +21,7 @@ missing.
 ```bash
 # one command: API + bundled web UI
 bin/seqal up
-# → http://127.0.0.1:8010        (UI)
+# → http://127.0.0.1:8010 (UI)
 # → http://127.0.0.1:8010/api/docs (OpenAPI UI)
 ```
 
